@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block content %}
+<style>
+  .dash-hero { display: flex; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; margin-bottom: 28px; }
+  .dash-hello { font-size: 36px; font-weight: 800; margin: 0; }
+  .dash-sub { opacity: 0.6; margin-top: 8px; }
+  .role-badge { display: inline-block; padding: 5px 12px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    text-transform: uppercase; letter-spacing: 0.08em; color: #4db6e0; background: rgba(77,182,224,0.12); border: 1px solid rgba(77,182,224,0.4); }
+
+  .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 16px; margin-bottom: 28px; }
+  .stat-card { position: relative; overflow: hidden; border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 20px;
+    background: linear-gradient(160deg, rgba(255,255,255,0.05), rgba(255,255,255,0)); }
+  .stat-card::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: var(--accent); }
+  .stat-card.blue { --accent: #4db6e0; } .stat-card.green { --accent: #3ecf8e; } .stat-card.amber { --accent: #f5a623; }
+  .stat-card.purple { --accent: #a78bfa; } .stat-card.teal { --accent: #2dd4bf; }
+  .stat-label { font-size: 12px; text-transform: uppercase; letter-spacing: 0.08em; opacity: 0.6; }
+  .stat-value { font-size: 38px; font-weight: 800; margin-top: 8px; color: var(--accent); }
+  .stat-hint { font-size: 12px; opacity: 0.5; margin-top: 4px; }
+
+  .alert { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border-radius: 10px; margin-bottom: 10px; }
+  .alert.critical { background: rgba(239,68,68,0.10); border: 1px solid rgba(239,68,68,0.35); }
+  .alert.warning { background: rgba(245,166,35,0.08); border: 1px solid rgba(245,166,35,0.30); }
+  .alert-tag { font-size: 11px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; padding: 3px 8px; border-radius: 6px; white-space: nowrap; }
+  .alert.critical .alert-tag { background: #ef4444; color: #fff; }
+  .alert.warning .alert-tag { background: #f5a623; color: #111; }
+  .all-clear { padding: 14px; border-radius: 10px; background: rgba(62,207,142,0.08); border: 1px solid rgba(62,207,142,0.3); color: #3ecf8e; }
+
+  .links { display: flex; flex-wrap: wrap; gap: 12px; }
+  .link-btn { padding: 12px 18px; border-radius: 10px; border: 1px solid rgba(77,182,224,0.4); color: #4db6e0; text-decoration: none; font-weight: 600; }
+  .link-btn:hover { background: rgba(77,182,224,0.1); }
+</style>
+
+<div class="dash-hero">
+  <div>
+    <h1 class="dash-hello">Hello, {{ name }}</h1>
+    <div class="dash-sub">Here's the state of the AstroLink fleet · updated {{ updated }}</div>
+  </div>
+  <span class="role-badge">{{ current_user.role }}</span>
+</div>
+
+<div class="stat-grid">
+  <div class="stat-card blue"><div class="stat-label">Satellites</div><div class="stat-value">{{ summary.total }}</div><div class="stat-hint">in the fleet</div></div>
+  <div class="stat-card green"><div class="stat-label">Active</div><div class="stat-value">{{ summary.active }}</div><div class="stat-hint">fully operational</div></div>
+  <div class="stat-card amber"><div class="stat-label">Need attention</div><div class="stat-value">{{ summary.attention }}</div><div class="stat-hint">safe mode or maintenance</div></div>
+  <div class="stat-card purple"><div class="stat-label">Customers served</div><div class="stat-value">{{ "{:,}".format(summary.customers) }}</div><div class="stat-hint">across all satellites</div></div>
+  <div class="stat-card teal"><div class="stat-label">Stations online</div><div class="stat-value">{{ summary.stations_online }}/{{ summary.stations_total }}</div><div class="stat-hint">ground stations</div></div>
+</div>
+
+<section class="panel">
+  <h2>Alerts</h2>
+  {% if alerts %}
+    {% for a in alerts %}
+    <div class="alert {{ a.level }}"><span class="alert-tag">{{ a.level }}</span><span>{{ a.text }}</span></div>
+    {% endfor %}
+  {% else %}
+    <div class="all-clear">✓ No alerts. All systems normal.</div>
+  {% endif %}
+</section>
+
+<section class="panel">
+  <h2>Quick links</h2>
+  <div class="links">
+    {% if current_user.role in ("admin", "operator") %}
+    <a class="link-btn" href="/commands">Send a command →</a>
+    <a class="link-btn" href="/command-log">Command log →</a>
+    {% endif %}
+    <a class="link-btn" href="/stations">Ground stations →</a>
+    {% if current_user.is_admin %}
+    <a class="link-btn" href="{{ url_for('auth.login_history') }}">Login history →</a>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}
