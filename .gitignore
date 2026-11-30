@@ -8,3 +8,4 @@ venv/
 # SSH private keys, help prevent accidentally committing private keys to Git
 *.pem
 *.key
+.pytest_cache/

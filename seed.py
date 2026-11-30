@@ -1,18 +1,49 @@
 """
 Seed the database with AstroLink's data.
 
-Run:  docker compose exec web python seed.py
+Run (LOCAL DEVELOPMENT ONLY):  python seed.py
 
-WARNING: this wipes the database and reloads everything.
+WARNING: this WIPES the database and reloads demo data. Never run it on AWS or
+any database that holds real accounts, login history, or command records.
+It refuses to run unless ALLOW_SEED=1 is set in your local .env file.
 """
 
+import os
 import random
+import secrets
 from datetime import datetime, timedelta, timezone
+
+import pyotp
+from dotenv import load_dotenv
+
 from app import create_app, db
 from app.models import (
     User, Satellite, GroundStation, TelemetryReading,
     CommandLog, Subscriber, LegacyAccessLog,
 )
+
+load_dotenv()  # reads .env so the TOTP_SECRET_* values below are available
+
+# Safety guard: seed.py drops every table. Only run it where you opted in.
+if os.environ.get("ALLOW_SEED") != "1":
+    raise SystemExit(
+        "Refusing to run: seed.py WIPES the database and recreates it with demo data.\n"
+        "Use it only on your own machine, never on AWS or any real database.\n"
+        "To continue locally, add ALLOW_SEED=1 to your local .env file."
+    )
+
+
+def demo_password(username):
+    """
+    No passwords are stored in this file. A demo password comes from your local
+    .env (DEMO_PASSWORD_ADMIN, DEMO_PASSWORD_JCHEN, ...). If one isn't set, a
+    random password is generated and printed once at the end of seeding.
+    Returns (password, generated).
+    """
+    pw = os.environ.get(f"DEMO_PASSWORD_{username.upper()}", "").strip()
+    if pw:
+        return pw, False
+    return secrets.token_urlsafe(12), True
 
 random.seed(42)  # same data every time
 
@@ -31,17 +62,39 @@ def seed():
 
         # ---------------- USERS ----------------
         accounts = [
-            # username, password, name, job title, employment status
-            ("admin", "spaceadmin123", "Alex Rivera", "Head of Operations", "employed"),
-            ("jchen", "operator123", "Jordan Chen", "Senior Operator", "employed"),
-            ("mkowalski", "operator123", "Morgan Kowalski", "Operator", "employed"),
-            ("intern22", "intern12345", "Casey Park", "Intern", "employed"),
-            ("tgarcia", "operator123", "Taylor Garcia", "Operator", "left"),  # left 3 weeks ago
+            # username, name, job title, employment status
+            ("admin", "Alex Rivera", "Head of Operations", "employed"),
+            ("jchen", "Jordan Chen", "Senior Operator", "employed"),
+            ("mkowalski", "Morgan Kowalski", "Operator", "employed"),
+            ("intern22", "Casey Park", "Intern", "employed"),
+            ("tgarcia", "Taylor Garcia", "Operator", "left"),  # left 3 weeks ago
         ]
         users = {}
-        for username, pw, name, title, status in accounts:
+        passwords = {}   # username -> (password, was_generated)
+        preenrolled = []
+        for username, name, title, status in accounts:
             u = User(username=username, display_name=name, job_title=title, employment_status=status)
+            pw, generated = demo_password(username)
+            passwords[username] = (pw, generated)
             u.set_password(pw)
+
+            # Pre-enroll 2FA if this account has a secret in .env (TOTP_SECRET_ADMIN, ...).
+            # Accounts without one stay un-enrolled and are made to set up 2FA at first login.
+            # Former employees are never enrolled.
+            key = f"TOTP_SECRET_{username.upper()}"
+            secret = os.environ.get(key, "").strip().replace(" ", "")
+            if secret and status == "employed":
+                try:
+                    pyotp.TOTP(secret).now()   # raises if it isn't valid base32
+                except Exception:
+                    raise SystemExit(f"{key} in .env is not a valid base32 secret. "
+                                     "Generate one with: python totp_helper.py gen")
+                if len(secret) > 32:
+                    raise SystemExit(f"{key} in .env is too long (max 32 characters).")
+                u.totp_secret = secret
+                u.is_2fa_enabled = True
+                preenrolled.append(username)
+
             db.session.add(u)
             users[username] = u
 
@@ -205,11 +258,16 @@ def seed():
 
         print("Database seeded!\n")
         print("Accounts:")
-        for username, pw, name, title, status in accounts:
-            note = "  <- LEFT THE COMPANY, still has access" if status == "left" else ""
-            print(f"  {username:<10} / {pw:<14} {title}{note}")
+        for username, name, title, status in accounts:
+            pw, generated = passwords[username]
+            shown = pw if generated else "(from .env)"
+            note = "  <- LEFT THE COMPANY, access should be denied" if status == "left" else ""
+            print(f"  {username:<10} / {shown:<18} {title}{note}")
+        if any(g for _, g in passwords.values()):
+            print("\n  Random passwords are shown ONCE above. Put DEMO_PASSWORD_<USERNAME>=... in .env to choose your own.")
         print(f"\n  {len(sats)} satellites, {len(stations)} ground stations, {telemetry_count} telemetry readings")
         print(f"  {len(commands)} commands, 40 subscribers, {len(access)} legacy access log entries")
+        print(f"\n  2FA pre-enrolled: {', '.join(preenrolled) if preenrolled else 'nobody (accounts enroll at first login)'}")
         print("\nOpen http://localhost:8000 and log in.")
 
 

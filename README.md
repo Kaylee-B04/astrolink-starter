@@ -18,7 +18,7 @@ docker compose up -d
 docker compose exec web python seed.py
 ```
 
-Then open http://localhost:8000 and log in as `admin` / `spaceadmin123`.
+Then open http://localhost:8000.
 
 ## What's Included
 
@@ -31,15 +31,17 @@ Then open http://localhost:8000 and log in as `admin` / `spaceadmin123`.
 
 **Not included:** your tool. That part is yours.
 
-## Test Accounts
+## Demo accounts (local development only)
 
-| Username | Password | Who they are |
-|---|---|---|
-| `admin` | `spaceadmin123` | Head of Operations |
-| `jchen` | `operator123` | Senior Operator |
-| `mkowalski` | `operator123` | Operator |
-| `intern22` | `intern12345` | Intern who sent a command to the wrong satellite |
-| `tgarcia` | `operator123` | Former employee who still has access |
+Passwords are not stored in the repo. `seed.py` reads them from your local `.env`:
+
+    ALLOW_SEED=1
+    DEMO_PASSWORD_ADMIN=...
+    DEMO_PASSWORD_JCHEN=...
+
+If a password isn't set, a random one is generated and printed once.
+`seed.py` wipes the database, so it refuses to run without `ALLOW_SEED=1`.
+Never run it on AWS or any database with real data.
 
 ## Docs
 

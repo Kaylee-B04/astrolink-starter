@@ -4,6 +4,7 @@ You shouldn't need to change this file.
 """
 
 import os
+from datetime import timedelta
 from flask import Flask
 from flask_login import LoginManager
 from app.models import db, bcrypt, User
@@ -38,11 +39,14 @@ def create_app():
     # Require HTTPS when sending login session cookies.
     app.config["SESSION_COOKIE_SECURE"] = True
 
-    # Use Redis in production, but allow isolated tests to use other storage.
+       # Use Redis in production, but allow isolated tests to use other storage.
     app.config["RATELIMIT_STORAGE_URI"] = os.environ.get(
         "RATELIMIT_STORAGE_URI",
         "redis://redis:6379/0"
     )
+
+    # Idle timeout: log users out after 15 minutes of inactivity (team policy).
+    app.config["PERMANENT_SESSION_LIFETIME"] = timedelta(minutes=15)
 
     csrf.init_app(app)
     db.init_app(app)
