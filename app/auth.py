@@ -8,11 +8,13 @@ Login rules:
      login, and after that must enter a valid authenticator code each time.
      login_user() is only ever called from _complete_login(), after all checks.
   3. Failed attempts are rate limited and recorded in LoginLog.
+  4. Sessions end after 15 minutes without activity (SESSION_TIMEOUT below).
 """
 
 import base64
 import io
 import time
+from datetime import datetime, timezone, timedelta
 
 import pyotp
 import qrcode
@@ -24,6 +26,7 @@ from app import limiter
 
 auth_bp = Blueprint("auth", __name__)
 
+SESSION_TIMEOUT = timedelta(minutes=15)   # idle time before a logged-in session ends
 PENDING_TTL = 300      # seconds a user has to enter their 2FA code
 MAX_2FA_TRIES = 5      # wrong codes allowed before they must re-enter a password
 
@@ -52,9 +55,36 @@ def _complete_login(user):
     db.session.add(LoginLog(username=user.username,
                             ip_address=request.remote_addr, success=True))
     db.session.commit()
-    session.permanent = True   # applies PERMANENT_SESSION_LIFETIME (idle timeout, see __init__.py)
+    session.permanent = True
+    session["last_active"] = datetime.now(timezone.utc).isoformat()
     login_user(user)
     flash(f"Logged in as {user.display_name or user.username}.", "success")
+
+
+@auth_bp.before_app_request
+def enforce_active_employment():
+    """Kick out terminated users and sessions idle longer than SESSION_TIMEOUT."""
+    if not current_user.is_authenticated:
+        return None
+
+    # 1. Check active employment
+    if current_user.employment_status != "employed":
+        logout_user()
+        session.clear()
+        flash("Your access has been revoked.", "danger")
+        return redirect(url_for("auth.login"))
+
+    # 2. Enforce the idle session timeout
+    now = datetime.now(timezone.utc)
+    last_active = session.get("last_active")
+    if last_active and (now - datetime.fromisoformat(last_active)) > SESSION_TIMEOUT:
+        logout_user()
+        session.clear()
+        flash("Your session expired due to inactivity. Please log in again.", "warning")
+        return redirect(url_for("auth.login"))
+
+    session["last_active"] = now.isoformat()
+    return None
 
 
 # Pages a logged-in employee may reach before finishing 2FA enrollment.
