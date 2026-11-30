@@ -9,22 +9,32 @@
   <table>
     <tr>
       <th>Time (UTC)</th>
+      {% if current_user.role in ("admin", "operator") %}
       <th>User</th>
+      {% endif %}
       <th>Satellite</th>
       <th>Command</th>
+      {% if current_user.role in ("admin", "operator") %}
       <th>Parameter</th>
+      {% endif %}
       <th>Status</th>
       <th>Actions</th>
       <th>Result</th>
+      {% if current_user.role in ("admin", "operator") %}
       <th>IP</th>
+      {% endif %}
     </tr>
     {% for log in logs %}
     <tr>
       <td>{{ log.timestamp.strftime("%Y-%m-%d %H:%M:%S") if log.timestamp else "" }}</td>
+      {% if current_user.role in ("admin", "operator") %}
       <td>{{ log.user.username if log.user else "unknown (shared password)" }}</td>
+      {% endif %}
       <td>{{ log.satellite.name if log.satellite else "" }}</td>
       <td>{{ log.command_type }}</td>
+      {% if current_user.role in ("admin", "operator") %}
       <td>{{ log.parameter or "" }}</td>
+      {% endif %}
       <td>{{ log.status }}</td>
       <td>
         {% if log.status == "pending" and current_user.role == "admin" and log.user_id != current_user.id %}
@@ -43,8 +53,16 @@
           <span>—</span>
         {% endif %}
       </td>
-      <td>{{ log.description or "" }}</td>
+      <td>
+        {% if current_user.role in ("admin", "operator") %}
+          {{ log.description or "" }}
+        {% else %}
+          <span style="opacity: 0.6;">Redacted (viewer role)</span>
+        {% endif %}
+      </td>
+      {% if current_user.role in ("admin", "operator") %}
       <td>{{ log.ip_address or "" }}</td>
+      {% endif %}
     </tr>
     {% endfor %}
   </table>
