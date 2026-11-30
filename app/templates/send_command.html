@@ -12,7 +12,9 @@
     <p><label>Satellite<br>
       <select name="satellite_id" required>
         {% for s in satellites %}
-        <option value="{{ s.id }}">{{ s.name }} ({{ s.status }})</option>
+        <option value="{{ s.id }}" {% if selected.get('satellite_id') == s.id|string %}selected{% endif %}>
+          {{ s.name }} ({{ s.status }})
+        </option>
         {% endfor %}
       </select>
     </label></p>
@@ -20,13 +22,15 @@
     <p><label>Command<br>
       <select name="command_type" required>
         {% for key, c in commands.items() %}
-        <option value="{{ key }}">{{ c.label }} [{{ c.risk }} risk]</option>
+        <option value="{{ key }}" {% if selected.get('command_type') == key %}selected{% endif %}>
+          {{ c.label }} [{{ c.risk }} risk]
+        </option>
         {% endfor %}
       </select>
     </label></p>
 
     <p><label>Parameter (if the command needs one)<br>
-      <input name="parameter" autocomplete="off">
+      <input name="parameter" autocomplete="off" value="{{ selected.get('parameter', '') }}">
     </label></p>
 
     <p><label>Type the satellite name to confirm (required for high/critical)<br>

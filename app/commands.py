@@ -32,6 +32,19 @@ def log_command(sat, command_type, parameter, status, description):
     db.session.commit()
 
 
+def render_form(selected=None):
+    """Show the form. If a check failed, keep what the user picked."""
+    satellites = Satellite.query.order_by(Satellite.name).all()
+    return render_template(
+        "send_command.html",
+        satellites=satellites,
+        commands=COMMANDS,
+        allowed=ALLOWED_RISKS.get(current_user.role, set()),
+        confirm_risks=CONFIRM_RISKS,
+        selected=selected or {},
+    )
+
+
 @commands_bp.route("/commands", methods=["GET", "POST"])
 @login_required
 @limiter.limit("10 per minute", methods=["POST"])
@@ -47,7 +60,7 @@ def send_command():
         sat = db.session.get(Satellite, sat_id) if sat_id else None
         if sat is None or command_type not in COMMANDS:
             flash("Pick a valid satellite and command.", "danger")
-            return redirect(url_for("commands.send_command"))
+            return render_form(request.form)
 
         risk = COMMANDS[command_type]["risk"]
 
@@ -56,14 +69,14 @@ def send_command():
             log_command(sat, command_type, parameter, "blocked",
                         f"Role '{current_user.role}' cannot send {risk}-risk commands")
             flash(f"Blocked: your role can't send {risk}-risk commands. This attempt was logged.", "danger")
-            return redirect(url_for("commands.send_command"))
+            return render_form(request.form)
 
         # Check 2: risky commands need the satellite name typed exactly.
         if risk in CONFIRM_RISKS and confirm_name != sat.name:
             log_command(sat, command_type, parameter, "blocked",
                         "Confirmation name did not match")
-            flash(f"This is a {risk}-risk command. Type '{sat.name}' exactly to confirm.", "danger")
-            return redirect(url_for("commands.send_command"))
+            flash(f"This is a {risk}-risk command. Type '{sat.name}' in the confirm box and send again.", "danger")
+            return render_form(request.form)
 
         # All checks passed: send it.
         try:
@@ -72,16 +85,13 @@ def send_command():
             db.session.rollback()
             log_command(sat, command_type, parameter, "failed", str(e))
             flash(str(e), "danger")
-            return redirect(url_for("commands.send_command"))
+            return render_form(request.form)
 
         log_command(sat, command_type, parameter, "executed", result)
         flash(result, "success")
         return redirect(url_for("commands.send_command"))
 
-    satellites = Satellite.query.order_by(Satellite.name).all()
-    return render_template("send_command.html", satellites=satellites,
-                           commands=COMMANDS, allowed=allowed,
-                           confirm_risks=CONFIRM_RISKS)
+    return render_form()
 
 
 @commands_bp.route("/command-log")
