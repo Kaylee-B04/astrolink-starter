@@ -12,7 +12,7 @@
     <p><label>Satellite<br>
       <select name="satellite_id" required>
         {% for s in satellites %}
-        <option value="{{ s.id }}">{{ s.name }} ({{ s.status }})</option>
+        <option value="{{ s.id }}">{{ s.name }} ({{ s.status }} — {{ s.orbit_altitude_km }} km)</option>
         {% endfor %}
       </select>
     </label></p>

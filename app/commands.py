@@ -65,7 +65,28 @@ def send_command():
             flash(f"This is a {risk}-risk command. Type '{sat.name}' exactly to confirm.", "danger")
             return redirect(url_for("commands.send_command"))
 
-        # Check 3 (Option A): require admin approval for operator orbit_adjust requests
+        # Check 3: validate orbit_adjust bounds before queuing or executing
+        if command_type == "orbit_adjust":
+            try:
+                delta = float(parameter)
+            except (TypeError, ValueError):
+                log_command(sat, command_type, parameter, "blocked", "Invalid orbit adjustment value")
+                flash("Blocked: enter a valid number between -10 and 10 km.", "danger")
+                return redirect(url_for("commands.send_command"))
+
+            if delta < -10 or delta > 10:
+                log_command(sat, command_type, parameter, "blocked",
+                            f"Orbit adjustment {delta} km exceeds ±10 km limit")
+                flash("Blocked: orbit adjustment must be between -10 km and +10 km.", "danger")
+                return redirect(url_for("commands.send_command"))
+
+            if sat.orbit_altitude_km + delta < 400:
+                log_command(sat, command_type, parameter, "blocked",
+                            f"Orbit adjustment {delta} km would drop altitude below 400 km")
+                flash("Blocked: satellite altitude cannot drop below 400 km.", "danger")
+                return redirect(url_for("commands.send_command"))
+
+        # Check 4 (Option A): require admin approval for operator orbit_adjust requests
         if command_type == "orbit_adjust" and current_user.role != "admin":
             log_command(
                 sat,
