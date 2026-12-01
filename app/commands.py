@@ -100,7 +100,11 @@ def send_command():
                 "warning",
             )
             return redirect(url_for("commands.send_command"))
-
+        
+        # Check 5: require an explicit second confirmation page for critical deorbit commands
+        if command_type == "deorbit" and request.form.get("confirmed_deorbit") != "yes":
+            return render_template("confirm_deorbit.html", sat=sat)
+        
         # All checks passed: execute immediately.
         try:
             result = execute_command(sat, command_type, parameter)

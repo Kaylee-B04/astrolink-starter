@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-header">
+  <h1>Confirm Permanent Deorbit</h1>
+  <p>You are about to permanently destroy <strong>{{ sat.name }}</strong>.</p>
+</div>
+
+<section class="panel" style="border: 1px solid #ef4444;">
+  <h2 style="color: #ef4444;">Irreversible Action Warning</h2>
+  <p>Deorbiting <strong>{{ sat.name }}</strong> will plunge it into Earth's atmosphere and permanently terminate service.</p>
+  <ul>
+    <li><strong>Current Status:</strong> {{ sat.status }}</li>
+    <li><strong>Current Altitude:</strong> {{ sat.orbit_altitude_km }} km</li>
+  </ul>
+
+  <form method="post" action="{{ url_for('commands.send_command') }}" style="margin-top: 20px;">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="satellite_id" value="{{ sat.id }}">
+    <input type="hidden" name="command_type" value="deorbit">
+    <input type="hidden" name="confirm_name" value="{{ sat.name }}">
+    <input type="hidden" name="confirmed_deorbit" value="yes">
+    <button type="submit" style="background: #ef4444; color: #fff;">Confirm Permanent Deorbit</button>
+    <a href="{{ url_for('commands.send_command') }}" style="margin-left: 12px;">Cancel</a>
+  </form>
+</section>
+{% endblock %}
