@@ -86,17 +86,17 @@ def send_command():
                 flash("Blocked: satellite altitude cannot drop below 400 km.", "danger")
                 return redirect(url_for("commands.send_command"))
 
-        # Check 4 (Option A): require admin approval for operator orbit_adjust requests
-        if command_type == "orbit_adjust" and current_user.role != "admin":
+        # Check 4: require admin approval for operator orbit_adjust and update_firmware requests
+        if command_type in {"orbit_adjust", "firmware_update"} and current_user.role != "admin":
             log_command(
                 sat,
                 command_type,
                 parameter,
                 "pending",
-                f"Awaiting admin approval ({parameter} km adjustment on {sat.name})",
+                f"Awaiting admin approval ({command_type}: {parameter} on {sat.name})",
             )
             flash(
-                f"Orbit adjustment for {sat.name} queued for administrator approval.",
+                f"Command '{command_type}' for {sat.name} queued for administrator approval.",
                 "warning",
             )
             return redirect(url_for("commands.send_command"))
