@@ -119,7 +119,7 @@ def index():
 @login_required
 def home():
     """Placeholder page after login. Point this at your own tool's main page."""
-    return render_template("home.html")
+    return redirect(url_for("dashboard.dashboard"))
 
 
 @auth_bp.route("/login", methods=["GET", "POST"])
